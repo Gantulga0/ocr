@@ -8,3 +8,4 @@ __pycache__/
 yolo11n.pt
 models/onnx/
 report/values.json
+parking_data/

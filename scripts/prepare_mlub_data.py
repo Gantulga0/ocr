@@ -54,8 +54,8 @@ for i in range(0, len(items), B):
         elif s1: layout[fn] = False; stats["single"] += 1
         else:
             # partial agreement: compare edit distances, else ink profile
-            import editdistance
-            d1 = editdistance.eval(f, txt); d2 = editdistance.eval(t + b, txt)
+            from mn_alpr.metrics import levenshtein
+            d1 = levenshtein(f, txt); d2 = levenshtein(t + b, txt)
             if d1 < d2: layout[fn] = False; stats["single"] += 1
             elif d2 < d1: layout[fn] = True; stats["two"] += 1
             else:

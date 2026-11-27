@@ -1,11 +1,12 @@
-"""End-to-end evaluation on the Mongolian hold-out set + latency benchmark + multi-frame simulation.
+"""[v1 / legacy - the current evaluation is scripts/eval_v2.py]
+End-to-end evaluation on the Mongolian hold-out set + latency benchmark + multi-frame simulation.
 Outputs runs/eval/results.json and figures used in the report."""
 import os, sys, json, time, random, glob, argparse
 import numpy as np, cv2, torch
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from mn_alpr.pipeline import ALPR, PlateTrack, iou
 from mn_alpr import plate_rules as PR
-import editdistance
+from mn_alpr.metrics import levenshtein
 
 ap = argparse.ArgumentParser(); ap.add_argument("--det", default="models/plate_det_yolo11n.pt"); ap.add_argument("--rec", default="models/plate_rec_crnn.pt")
 ap.add_argument("--out", default="runs/eval"); ap.add_argument("--frames", type=int, default=9)
@@ -28,7 +29,7 @@ for stem, plates in sorted(val.items()):
         if match is None or iou(match["box"], gb) < 0.5:
             res_rows.append({"image": stem, "gt": gt, "pred": "", "detected": False, "layout": m["two_line"]}); cer_n += len(gt); cer_d += len(gt); continue
         det_hit += 1; pr = match["text"]; ok = pr == gt; n_ok += ok
-        cer_n += editdistance.eval(pr, gt); cer_d += len(gt)
+        cer_n += levenshtein(pr, gt); cer_d += len(gt)
         res_rows.append({"image": stem, "gt": gt, "pred": pr, "ok": ok, "detected": True, "layout": match["layout"], "rec_conf": match["rec_conf"], "det_conf": match["det_conf"]})
 single = {"plates": n_tot, "detected": det_hit, "det_recall@0.5": det_hit / n_tot, "plate_acc": n_ok / n_tot, "plate_acc_given_det": n_ok / max(1, det_hit), "cer": cer_n / cer_d}
 print("SINGLE-FRAME:", single)
@@ -73,12 +74,12 @@ def crop_jitter(im):
     return a
 def read_mlub(im, two):
     if two:
-        H = im.shape[0]; t, c = alpr.rec.read_lines([im[: int(H * 0.55)], im[int(H * 0.45):]]); return PR.normalize(t[0] + t[1]), float(min(c))
-    t, c = alpr.rec.read_lines([im]); return PR.normalize(t[0]), float(c[0])
+        H = im.shape[0]; (t1, c1, _), (t2, c2, _) = alpr.rec.read_lines([im[: int(H * 0.55)], im[int(H * 0.45):]], ["digits", "letters"]); return PR.normalize(t1 + t2), float(min(c1, c2))
+    (t, c, _), = alpr.rec.read_lines([im], ["full"]); return PR.normalize(t), float(c)
 m_single = 0; m_cer_n = m_cer_d = 0; m_multi = {k: 0 for k in (3, 5, args.frames)}; m_rows = []
 for m in mv:
     im = cv2.imread(m["src"]); pr, c = read_mlub(im, m["two_line"]); ok = pr == m["text"]; m_single += ok
-    m_cer_n += editdistance.eval(pr, m["text"]); m_cer_d += len(m["text"])
+    m_cer_n += levenshtein(pr, m["text"]); m_cer_d += len(m["text"])
     tr = PlateTrack(0, [0, 0, 1, 1]); tr.add(pr, c, [0, 0, 1, 1]); hist = {1: pr}
     for k in range(2, args.frames + 1):
         p2, c2 = read_mlub(crop_jitter(im), m["two_line"]); tr.add(p2, c2, [0, 0, 1, 1])

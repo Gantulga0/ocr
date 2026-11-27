@@ -30,13 +30,13 @@ def main():
     def plate_texts(x):
         r = ET.parse(x).getroot(); out = []
         for o in r.findall("object"):
-            if o.find("name").text == "plate":
-                b = o.find("bndbox"); pb = [int(b.find(k).text) for k in ("xmin", "ymin", "xmax", "ymax")]
+            if o.findtext("name", "") == "plate":
+                pb = [int(o.findtext(f"bndbox/{k}", "0")) for k in ("xmin", "ymin", "xmax", "ymax")]
                 ch = []
                 for o2 in r.findall("object"):
-                    nm = o2.find("name").text
+                    nm = o2.findtext("name", "")
                     if nm == "plate": continue
-                    b2 = o2.find("bndbox"); cb = [int(b2.find(k).text) for k in ("xmin", "ymin", "xmax", "ymax")]
+                    cb = [int(o2.findtext(f"bndbox/{k}", "0")) for k in ("xmin", "ymin", "xmax", "ymax")]
                     if cb[0] >= pb[0] - 5 and cb[2] <= pb[2] + 5 and cb[1] >= pb[1] - 5 and cb[3] <= pb[3] + 5: ch.append((nm, cb))
                 d = "".join(nm for nm, _ in sorted([c for c in ch if c[0].isdigit()], key=lambda t: t[1][0]))
                 l = "".join(TRANSLIT[nm] for nm, _ in sorted([c for c in ch if not c[0].isdigit()], key=lambda t: t[1][0]))
@@ -64,12 +64,12 @@ def main():
     for x in sorted(xmls):
         s = split[x]; stem = os.path.basename(x)[:-4]
         r = ET.parse(x).getroot()
-        W = int(r.find("size/width").text); H = int(r.find("size/height").text)
+        W = int(r.findtext("size/width", "0")); H = int(r.findtext("size/height", "0"))
         img = Image.open(x[:-4] + ".jpg").convert("RGB")
         plates, chars = [], []
         for o in r.findall("object"):
-            b = o.find("bndbox"); box = [int(b.find(k).text) for k in ("xmin", "ymin", "xmax", "ymax")]
-            nm = o.find("name").text
+            box = [int(o.findtext(f"bndbox/{k}", "0")) for k in ("xmin", "ymin", "xmax", "ymax")]
+            nm = o.findtext("name", "")
             (plates if nm == "plate" else chars).append((nm, box))
         # YOLO det labels
         img.save(f"{DET}/images/{s}/{stem}.jpg", quality=95)

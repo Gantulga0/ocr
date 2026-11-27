@@ -1,4 +1,5 @@
-"""Generate all figures (Mongolian labels) for the LaTeX progress report -> report/latex/figures/."""
+"""[v1 / legacy figures; current figures: scripts/make_figures_v2.py]
+Generate all figures (Mongolian labels) for the LaTeX progress report -> report/latex/figures/."""
 import os, sys, json, glob, random, collections, shutil, re
 import numpy as np, cv2, pandas as pd
 import matplotlib; matplotlib.use("Agg"); import matplotlib.pyplot as plt

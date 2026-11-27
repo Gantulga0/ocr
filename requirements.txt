@@ -1,15 +1,14 @@
-# Install PyTorch first (pick the right CUDA/CPU wheel for your laptop):
-#   GPU : pip install torch torchvision --index-url https://download.pytorch.org/whl/cu128
-#   CPU : pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
+# Core runtime: inference, Gradio demo and the parking-system demo.
+# Every package below ships prebuilt wheels for Windows / macOS / Linux on Python 3.10-3.14,
+# so no C/C++ compiler is needed (v1 listed `editdistance` and `onnx`, which have no Windows/macOS
+# wheels for Python 3.13+ and made `pip install -r requirements.txt` fail).
+#
+# PyTorch is installed automatically by ultralytics (CPU build on Windows/macOS).
+# For an NVIDIA GPU install the CUDA build FIRST:
+#   pip install torch torchvision --index-url https://download.pytorch.org/whl/cu128
 ultralytics>=8.3
-opencv-python-headless>=4.10
+opencv-python>=4.10
 gradio>=5.0
-numpy
-pillow
-editdistance
-pandas
-matplotlib
-pyyaml
-tqdm
-roboflow        # only for scripts/download_roboflow.py
-onnx            # only for scripts/export_onnx.py
+numpy>=1.24
+pillow>=10.0
+pyyaml>=6.0

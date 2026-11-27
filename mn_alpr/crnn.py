@@ -57,12 +57,42 @@ class CRNN(nn.Module):
         return texts, confs
 
 
-def preprocess(img_bgr, out_w=IMG_W, out_h=IMG_H):
-    """Aspect-preserving resize + right pad; returns float tensor 3xHxW in [-1,1]."""
+def to_gray3(img_bgr, stretch=True):
+    """Grayscale + percentile contrast stretch, replicated to 3 channels.
+    Makes the recogniser independent of plate colour (white, blue-tinted, red diplomatic)."""
     import cv2, numpy as np
+    g = cv2.cvtColor(img_bgr, cv2.COLOR_BGR2GRAY) if img_bgr.ndim == 3 else img_bgr
+    if stretch and g.size:
+        lo, hi = np.percentile(g, (1, 99))
+        if hi - lo > 10:
+            g = np.clip((g.astype(np.float32) - lo) * (255.0 / (hi - lo)), 0, 255).astype(np.uint8)
+    return cv2.cvtColor(g, cv2.COLOR_GRAY2BGR)
+
+
+def preprocess(img_bgr, out_w=IMG_W, out_h=IMG_H, gray=False):
+    """(Optional grayscale) + aspect-preserving resize + right pad; returns float tensor 3xHxW in [-1,1]."""
+    import cv2, numpy as np
+    if gray:
+        img_bgr = to_gray3(img_bgr)
     h, w = img_bgr.shape[:2]
     nw = min(out_w, max(8, int(round(w * out_h / max(1, h)))))
     r = cv2.resize(img_bgr, (nw, out_h), interpolation=cv2.INTER_AREA if h > out_h else cv2.INTER_LINEAR)
     canvas = np.full((out_h, out_w, 3), 127, np.uint8); canvas[:, :nw] = r
     t = torch.from_numpy(canvas[:, :, ::-1].copy()).permute(2, 0, 1).float()
     return (t / 127.5) - 1.0
+
+
+def save_crnn(model, path, **cfg):
+    torch.save({"state_dict": model.state_dict(), "cfg": cfg}, path)
+
+
+def load_crnn(path, device="cpu"):
+    """Loads v2 checkpoints ({'state_dict', 'cfg'}) and v1 raw state_dicts (colour input)."""
+    ck = torch.load(path, map_location=device)
+    if isinstance(ck, dict) and "state_dict" in ck:
+        sd, cfg = ck["state_dict"], dict(ck.get("cfg", {}))
+    else:
+        sd, cfg = ck, {"gray": False, "version": 1}
+    m = CRNN().to(device).eval(); m.load_state_dict(sd)
+    cfg.setdefault("gray", False)
+    return m, cfg

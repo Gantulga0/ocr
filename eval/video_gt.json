@@ -1,0 +1,7 @@
+{
+  "_note": "Manual ground truth for the 3 street videos of github.com/Tsundgerhen/mongolian_licence_plate, labelled by visual inspection of the largest crop of every track (>=3 processed frames, every 2nd frame, YOLO11n conf 0.4, IoU tracker 0.3 / 15 missed). Track ids are reproducible because the tracker only depends on the detector. null = plate not fully visible (excluded).",
+  "test_video1": {"3": "1258ДАА", "4": "0890УБҮ", "7": "1690УНП", "9": "3252УБС", "10": "2498УБИ", "11": "2498УБИ", "12": "4581УАА", "13": "9586УНҮ", "14": "9586УНҮ"},
+  "test_video2": {"1": "0743УБН", "7": "2848УБС", "14": "1543УБҮ", "15": "1543УБҮ", "17": "2719УКР", "22": "1543УБҮ", "24": "2719УКР", "25": "4785УБВ", "27": "6949УЕТ"},
+  "test_video3": {"1": "1116УНО", "3": "1116УНО", "4": "4237УБҮ", "5": "2525УНП", "6": "3558УАК", "7": "7155УНҮ", "9": "7580УАН", "10": null, "11": "0189УАО", "12": "4318УБС", "13": "0604УЕЕ"},
+  "_conditions": {"test_video1": "hand-held portrait, strong roll/yaw (up to ~45 deg), rear plates", "test_video2": "hand-held portrait, dark cars, one blue plate with white characters (1543УБҮ)", "test_video3": "landscape, steady, frontal plates, sunlight"}
+}

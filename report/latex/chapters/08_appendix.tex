@@ -15,21 +15,21 @@
 \end{tabular}\end{table}
 
 \chapter{ТЭМДЭГТ ТУС БҮРИЙН ДЭЛГЭРЭНГҮЙ ҮР ДҮН}\label{app:perchar}
-\begin{table}[H]\centering\caption{MLUB тест (1\,491 дугаар): тэмдэгт тус бүрийн дээжийн тоо ба recall}\small
+\begin{table}[H]\centering\caption{v3, MLUB test (1\,007 дугаар): тэмдэгт тус бүрийн дээжийн тоо ба recall, \%}\small
 \begin{tabular}{lrr|lrr|lrr}\toprule
 Тэмдэгт & Дээж & Recall & Тэмдэгт & Дээж & Recall & Тэмдэгт & Дээж & Recall\\\midrule
-0 & 659 & 99.7 & В & 84 & 100.0 & П & 50 & 98.0\\
-1 & 618 & 99.7 & Г & 43 & 100.0 & Р & 226 & 100.0\\
-2 & 546 & 99.6 & Д & 226 & 95.1 & С & 144 & 100.0\\
-3 & 618 & 100.0 & Е & 44 & 100.0 & Т & 115 & 97.4\\
-4 & 559 & 99.3 & З & 34 & 100.0 & У & 1025 & 99.9\\
-5 & 615 & 99.8 & И & 41 & 100.0 & Ү & 112 & 99.1\\
-6 & 570 & 99.8 & К & 33 & 90.9 & Х & 166 & 98.8\\
-7 & 620 & 99.8 & Л & 42 & 95.2 & Ц & 47 & 100.0\\
-8 & 640 & 99.8 & М & 47 & 100.0 & Ч & 22 & 100.0\\
-9 & 519 & 99.0 & Н & 493 & 98.4 & Э & 144 & 99.3\\
-А & 376 & 99.5 & О & 173 & 98.8 & Я & 28 & 100.0\\
-Б & 592 & 99.5 & Ө & 166 & 98.8 &  & & \\
+0 & 445 & 99.3 & В & 63 & 100.0 & П & 38 & 100.0\\
+1 & 429 & 99.5 & Г & 23 & 100.0 & Р & 148 & 99.3\\
+2 & 376 & 99.5 & Д & 150 & 95.3 & С & 88 & 100.0\\
+3 & 413 & 100.0 & Е & 30 & 100.0 & Т & 94 & 97.9\\
+4 & 362 & 100.0 & З & 24 & 95.8 & У & 676 & 99.7\\
+5 & 428 & 100.0 & И & 24 & 95.8 & Ү & 76 & 100.0\\
+6 & 373 & 100.0 & К & 21 & 90.5 & Х & 113 & 98.2\\
+7 & 411 & 99.5 & Л & 33 & 97.0 & Ц & 34 & 100.0\\
+8 & 440 & 99.8 & М & 25 & 100.0 & Ч & 17 & 100.0\\
+9 & 351 & 98.9 & Н & 313 & 98.4 & Э & 83 & 100.0\\
+А & 269 & 99.6 & О & 119 & 99.2 & Я & 26 & 100.0\\
+Б & 403 & 99.3 & Ө & 131 & 100.0 &  & & \\
 \bottomrule\end{tabular}\end{table}
 
 \chapter{СУРГАЛТЫН ТОХИРГООНЫ ФАЙЛ}\label{app:config}
@@ -65,6 +65,83 @@ python scripts/eval_pipeline.py --frames 9
 python scripts/run_videos.py
 python app/gradio_app.py
 \end{lstlisting}
+
+\chapter{БИЧЛЭГИЙН ГАР ШОШГО БА МӨР БҮРИЙН ҮР ДҮН}\label{app:video}
+Гурван бичлэгийн $\ge3$ кадртай мөр бүрийн хамгийн том тайралтыг нүдээр уншиж шошголсон (\texttt{eval/video\_gt.json}). Хүснэгтэд v1 ба v3-ын мөрийн төгсгөлийн санал (буруу нь налуу үсгээр), v3-ын кадрын нарийвчлал, тэмдэгтийн min margin, кадрын нийцэл, сонгосон хаалганы дүрмийн шийдвэрийг үзүүлэв.
+{\footnotesize\setlength{\tabcolsep}{3pt}
+\begin{longtable}{clllllrccl}
+\caption{Бичлэгийн 28 мөр: шошго ба үр дүн}\label{tab:videorows}\\\toprule
+Б. & Мөр & Шошго & Кадр & v1 санал & v3 санал & v3 кадр\% & min m. & нийцэл & v3 хаалга\\\midrule\endfirsthead
+\toprule Б. & Мөр & Шошго & Кадр & v1 санал & v3 санал & v3 кадр\% & min m. & нийцэл & v3 хаалга\\\midrule\endhead
+1 & 3 & 1258 ДАА & 15 & \textit{4Р3УНА} & \textit{3828 УНА} & 0 & 0.40 & 0.00 & оператор\\
+1 & 4 & 0890 УБҮ & 27 & \textit{0897 УБО} & 0890 УБҮ & 19 & 0.53 & 0.19 & оператор\\
+1 & 7 & 1690 УНП & 12 & \textit{1890 УБҮ} & 1690 УНП & 75 & 0.83 & 0.75 & зөв нээнэ\\
+1 & 9 & 3252 УБС & 14 & \textit{9506 УБС} & 3252 УБС & 21 & 0.53 & 0.21 & оператор\\
+1 & 10 & 2498 УБИ & 5 & \textit{ДГВУГЦ} & \textit{4803 УНК} & 0 & 0.34 & 0.00 & оператор\\
+1 & 11 & 2498 УБИ & 25 & \textit{2407 УБҮ} & 2498 УБИ & 24 & 0.36 & 0.24 & оператор\\
+1 & 12 & 4581 УАА & 15 & \textit{68ТУНЦ} & 4581 УАА & 7 & 0.40 & 0.07 & оператор\\
+1 & 13 & 9586 УНҮ & 7 & 9586 УНҮ & 9586 УНҮ & 86 & 0.87 & 0.86 & зөв нээнэ\\
+1 & 14 & 9586 УНҮ & 29 & 9586 УНҮ & 9586 УНҮ & 97 & 0.97 & 0.97 & зөв нээнэ\\
+2 & 1 & 0743 УБН & 46 & \textit{0743 УБА} & 0743 УБН & 76 & 0.85 & 0.76 & зөв нээнэ\\
+2 & 7 & 2848 УБС & 29 & 2848 УБС & \textit{9848 УБС} & 31 & 0.42 & 0.41 & оператор\\
+2 & 14 & 1543 УБҮ & 5 & \textit{0773 ЩХД} & \textit{1519 ДБА} & 0 & 0.26 & 0.00 & оператор\\
+2 & 15 & 1543 УБҮ & 4 & \textit{2771 ЦШЦ} & \textit{1539 ДОА} & 0 & 1.00 & 0.25 & оператор\\
+2 & 17 & 2719 УКР & 50 & \textit{2719 УНЕ} & \textit{2719 УАР} & 0 & 0.63 & 0.30 & оператор\\
+2 & 22 & 1543 УБҮ & 31 & \textit{1783 УӨЗ} & 1543 УБҮ & 35 & 0.48 & 0.35 & оператор\\
+2 & 24 & 2719 УКР & 4 & \textit{1912 УНТ} & \textit{9944 УБА} & 0 & 0.40 & 0.00 & оператор\\
+2 & 25 & 4785 УБВ & 51 & \textit{1785 УБВ} & 4785 УБВ & 33 & 0.58 & 0.33 & оператор\\
+2 & 27 & 6949 УЕТ & 19 & \textit{667УУВ699УБГ} & \textit{6949 УЕП} & 16 & 0.28 & 0.21 & оператор\\
+3 & 1 & 1116 УНО & 18 & 1116 УНО & 1116 УНО & 33 & 0.51 & 0.33 & оператор\\
+3 & 3 & 1116 УНО & 14 & 1116 УНО & 1116 УНО & 36 & 0.55 & 0.36 & оператор\\
+3 & 4 & 4237 УБҮ & 36 & 4237 УБҮ & 4237 УБҮ & 89 & 0.95 & 0.89 & зөв нээнэ\\
+3 & 5 & 2525 УНП & 34 & 2525 УНП & 2525 УНП & 76 & 0.90 & 0.76 & зөв нээнэ\\
+3 & 6 & 3558 УАК & 35 & 3558 УАК & \textit{3958 УАК} & 20 & 0.51 & 0.34 & оператор\\
+3 & 7 & 7155 УНҮ & 31 & 7155 УНҮ & 7155 УНҮ & 68 & 0.94 & 0.68 & зөв нээнэ\\
+3 & 9 & 7580 УАН & 21 & 7580 УАН & 7580 УАН & 43 & 0.68 & 0.43 & зөв нээнэ\\
+3 & 11 & 0189 УАО & 49 & 0189 УАО & 0189 УАО & 96 & 0.98 & 0.96 & зөв нээнэ\\
+3 & 12 & 4318 УБС & 53 & 4318 УБС & 4318 УБС & 96 & 0.98 & 0.96 & зөв нээнэ\\
+3 & 13 & 0604 УЕЕ & 29 & 0604 УЕЕ & 0604 УЕЕ & 72 & 0.81 & 0.72 & зөв нээнэ\\
+\bottomrule
+\end{longtable}}
+
+\chapter{ХААЛГА НЭЭХ ДҮРМИЙН БОСГОНЫ ТОР}\label{app:gate}
+\begin{table}[H]\centering\caption{v3, 28 мөр: босго бүрт зөв нээсэн / буруу нээсэн / операторт шилжсэн (кадр $\ge3$, дүрэмд нийцсэн нөхцөлтэй)}\small
+\resizebox{\textwidth}{!}{\begin{tabular}{lccccccc}\toprule
+Шалгуур & 0.3 & 0.4 & 0.5 & 0.6 & 0.7 & 0.8 & 0.9\\\midrule
+дундаж margin & 19/9/0 & 19/9/0 & 19/8/1 & 19/7/2 & 17/6/5 & 15/4/9 & 10/2/16\\
+min margin & 19/7/2 & 17/5/6 & 16/3/9 & 11/2/15 & 10/1/17 & 10/1/17 & 6/1/21\\
+нийцэл & 15/3/10 & 11/1/16 & 10/0/18 & 10/0/18 & 9/0/19 & 5/0/23 & 3/0/25\\
+\bottomrule\end{tabular}}\end{table}
+Хослуулсан дүрэм (min margin $\ge0.5$ ба нийцэл $\ge0.4$): v1 11/1/16, v2 9/2/17, v3 \textbf{11/0/17}.
+
+\chapter{СУУЛГАЛТ БА АШИГЛАХ ЗААВАР}\label{app:install}
+\begin{lstlisting}[language=bash,caption={Clone хийж суулгах (Windows / macOS / Linux, Python 3.10--3.14)}]
+git clone https://github.com/Gantulga0/ocr.git
+cd ocr
+python -m venv .venv
+# Windows: .venv\Scripts\Activate.ps1     macOS/Linux: source .venv/bin/activate
+python -m pip install --upgrade pip
+# (NVIDIA GPU) pip install torch torchvision --index-url https://download.pytorch.org/whl/cu128
+pip install -r requirements.txt
+python scripts/check_install.py      # Python, packages, weights, sample read
+python app/gradio_app.py             # open http://127.0.0.1:7860
+\end{lstlisting}
+\begin{table}[H]\centering\caption{Түгээмэл асуудал ба шийдэл}\small
+\begin{tabular}{p{6cm}p{8.5cm}}\toprule
+Шинж тэмдэг & Шалтгаан ба засвар\\\midrule
+\texttt{pip install} нь \texttt{editdistance}/\texttt{onnx} build хийх гээд унадаг & v1-ийн хамаарал; v2-оос цэвэр Python-оор сольсон, \texttt{onnx} нэмэлт болсон\\
+\texttt{http://0.0.0.0:7860} нээгдэхгүй & v2-оос \texttt{127.0.0.1} хэвлэнэ; LAN-д \texttt{HOST=0.0.0.0}\\
+Үр дүнгийн бичлэг хөтөч дээр тоглохгүй & v2-оос кадрыг шууд харуулна (кодекгүй)\\
+\texttt{Address already in use} & \texttt{PORT=7861 python app/gradio\_app.py}\\
+Загварын файл 1~KB & Git LFS pointer; дахин clone хийх\\\bottomrule
+\end{tabular}\end{table}
+
+\chapter{v1 ХУВИЛБАРЫН ҮР ДҮН (ХАРЬЦУУЛАХ ЗОРИЛГООР)}\label{app:v1}
+Эхний явцын тайланд мэдээлсэн v1 уншигчийн сургалтын муруй ба андуурлын матрицыг харьцуулах зорилгоор хадгалав. v1-ийн хамгийн сайн эпохыг 1\,491 тайралтын ``тест'' олонлог дээр сонгосон тул эдгээр зураг дээрх тоонууд өрөөсгөлтэй (\S\ref{sec:protocol}).
+\begin{figure}[H]\centering\includegraphics[width=\textwidth]{rec_curves.png}
+\caption{v1 уншигчийн сургалтын муруй (1: синтетик; 2: +GitHub; 3а, 3б: +MLUB).}\end{figure}
+\begin{figure}[H]\centering\includegraphics[width=0.8\textwidth]{confusion_mlub.png}
+\caption{v1: тэмдэгтийн андуурлын матриц, хуучин MLUB тест (1\,491 дугаар).}\end{figure}
 
 \chapter{КОДЫН ХЭРЭГЖҮҮЛЭЛТ}\label{app:code}
 \section{CRNN загвар}
@@ -109,6 +186,36 @@ def plausibility(text):
     if m.group(2)[:2] in REGION_CODES: s += 0.3
     if m.group(2)[2] in SERIAL_LETTERS: s += 0.1
     return s
+\end{lstlisting}
+\section{Дүрмээр хязгаарласан CTC beam search}
+\begin{lstlisting}[language=Python,caption={mn\_alpr/decode.py: constrained\_beam (хураангуй)}]
+def constrained_beam(prob, kind="full", beam=8, topk=6):
+    logp = np.log(np.clip(prob, 1e-12, 1.0)); beams = {"": (0.0, -inf)}   # prefix -> (p_blank, p_nonblank)
+    for t in range(prob.shape[0]):
+        lp = logp[t]; cand = set(np.argsort(-lp)[:topk]); nb = {}
+        for pfx, (pb, pnb) in beams.items():
+            tot = lse(pb, pnb)
+            add(nb, pfx, tot + lp[BLANK], -inf)                          # blank
+            if pfx: add(nb, pfx, -inf, pnb + lp[idx(pfx[-1])])           # repeat
+            nxt = PR.allowed_next(pfx, kind)                             # 'digit' | 'letter' | None
+            if nxt is None: continue
+            for c in cand | {best_allowed(lp, nxt)}:
+                ch = IDX2CHAR[c]
+                if (nxt == "digit") != ch.isdigit(): continue           # grammar
+                add(nb, pfx + ch, -inf, (pb if pfx and ch == pfx[-1] else tot) + lp[c])
+        beams = top(nb, beam)
+    return best_complete(beams, kind)        # 4 digits + (ДК | 3 letters)
+\end{lstlisting}
+\section{Налуу засалт}
+\begin{lstlisting}[language=Python,caption={mn\_alpr/pipeline.py: ALPR.read\_box (хураангуй)}]
+text, conf, layout = rec.read_plate(crop, plate_y, plate_ar)           # upright reading first
+if not (is_valid(text) and conf >= 0.9):
+    angle, _ = estimate_roll(crop)            # length-weighted median of Hough segments
+    if abs(angle) >= 7:
+        region, box2 = deskew(frame, box, angle)   # rotate local region, re-detect (YOLO, 320 px)
+        t2, c2, l2 = rec.read_plate(crop_plate(region, box2), ...)
+        if (is_valid(t2), c2) > (is_valid(text), conf):
+            text, conf, layout = t2, c2, l2   # keep the better reading
 \end{lstlisting}
 \section{Олон кадрын жинлэсэн санал}
 \begin{lstlisting}[language=Python,caption={mn\_alpr/pipeline.py: PlateTrack}]

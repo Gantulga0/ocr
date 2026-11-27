@@ -1,4 +1,5 @@
-"""Build report/report.html (+ figures) from training logs and runs/eval results."""
+"""[v1 / legacy - builds the v1 IEEE html report; the current report is report/latex]
+Build report/report.html (+ figures) from training logs and runs/eval results."""
 import os, sys, json, glob, math, random, datetime
 import numpy as np, cv2, pandas as pd
 import matplotlib; matplotlib.use("Agg"); import matplotlib.pyplot as plt

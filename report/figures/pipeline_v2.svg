@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1240 300" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10.5">
+<defs><marker id="a" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#333"/></marker></defs>
+<rect width="1240" height="300" fill="#fff"/>
+<g stroke="#333" stroke-width="1.4">
+<rect x="10" y="95" width="105" height="80" rx="8" fill="#f4f6fa"/>
+<rect x="140" y="95" width="125" height="80" rx="8" fill="#e8f0fb"/>
+<rect x="290" y="95" width="135" height="80" rx="8" fill="#fff4e0"/>
+<rect x="450" y="40" width="130" height="75" rx="8" fill="#f4f6fa"/><rect x="450" y="155" width="130" height="75" rx="8" fill="#f4f6fa"/>
+<rect x="605" y="95" width="140" height="80" rx="8" fill="#e8f0fb"/>
+<rect x="770" y="95" width="145" height="80" rx="8" fill="#fff4e0"/>
+<rect x="940" y="95" width="135" height="80" rx="8" fill="#eaf5ea"/>
+<rect x="1100" y="95" width="130" height="80" rx="8" fill="#fde8e8"/>
+</g>
+<g text-anchor="middle" fill="#111">
+<text x="62" y="125">Камерын</text><text x="62" y="142">кадр</text><text x="62" y="159" fill="#555">1080p</text>
+<text x="202" y="120" font-weight="bold">YOLO11n</text><text x="202" y="137">дугаар илрүүлэх</text><text x="202" y="154" fill="#555">640 px, conf 0.4</text>
+<text x="357" y="118" font-weight="bold">Томруулсан тайралт</text><text x="357" y="135">зах: 8% x, 15% y</text><text x="357" y="152">w/h &lt; 1.8 → 2 мөрт</text><text x="357" y="168" fill="#555">профилиор хуваах</text>
+<text x="515" y="64" font-weight="bold">Grayscale</text><text x="515" y="81">+ контраст сунгалт</text><text x="515" y="98" fill="#555">мөр 1: 1234</text>
+<text x="515" y="179" font-weight="bold">Grayscale</text><text x="515" y="196">+ контраст сунгалт</text><text x="515" y="213" fill="#555">мөр 2: УБА / ДК</text>
+<text x="675" y="120" font-weight="bold">CRNN</text><text x="675" y="137">ResNet + 2×BiLSTM</text><text x="675" y="154">CTC, 46 анги</text><text x="675" y="168" fill="#555">48×192 оролт</text>
+<text x="842" y="118" font-weight="bold">Дүрмийн декод</text><text x="842" y="135">CTC beam search</text><text x="842" y="152">4 орон + (ДК | 3 үсэг)</text><text x="842" y="168" fill="#555">Viterbi итгэл</text>
+<text x="1007" y="118" font-weight="bold">Мөрдөх + санал</text><text x="1007" y="135">IoU ≥ 0.3</text><text x="1007" y="152">w = c·(0.5+s)</text><text x="1007" y="168" fill="#555">margin, нийцэл</text>
+<text x="1165" y="118" font-weight="bold">Зогсоол</text><text x="1165" y="135">≥3 кадр, margin≥0.8</text><text x="1165" y="152">сесс, засв.зай ≤1</text><text x="1165" y="168" fill="#555">төлбөр / оператор</text>
+</g>
+<g stroke="#333" stroke-width="1.4" fill="none" marker-end="url(#a)">
+<path d="M115,135 L140,135"/><path d="M265,135 L290,135"/><path d="M425,125 L450,80"/><path d="M425,145 L450,190"/><path d="M580,78 L605,125"/><path d="M580,192 L605,145"/><path d="M745,135 L770,135"/><path d="M915,135 L940,135"/><path d="M1075,135 L1100,135"/>
+</g>
+<text x="620" y="265" text-anchor="middle" fill="#444" font-size="12">Нэг мөрт дугаар уншигчаар нэг удаа ("full": 4 орон + үсэг), хоёр мөрт дугаар тооны мөр ("digits") ба үсгийн мөр ("letters") болж тус тусын дүрмээр декодлогдоно.</text>
+<text x="620" y="285" text-anchor="middle" fill="#444" font-size="12">Шар: v2-т шинээр нэмэгдсэн/өөрчлөгдсөн алхам (тайралт, дүрмийн декод); цэнхэр: сургалттай загвар.</text>
+</svg>

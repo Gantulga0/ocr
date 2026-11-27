@@ -12,7 +12,12 @@ import numpy as np, cv2
 from PIL import Image, ImageDraw, ImageFont
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from mn_alpr.charset import LETTERS
-from mn_alpr.plate_rules import REGION_CODES, SERIAL_LETTERS
+from mn_alpr.plate_rules import REGION_CODES, SERIAL_LETTERS, DIPLOMATIC
+from mn_alpr.geometry import warp_tilt
+P_DIPLOMATIC = 0.06   # share of red ДК diplomatic plates
+P_INVERTED = float(os.environ.get("SYNTH_P_INV", 0.08))  # share of non-ДК plates with light characters on a dark plate
+P_TILT = float(os.environ.get("SYNTH_P_TILT", 0.6))  # share of samples seen by a camera looking down / sideways
+PITCH_MAX, YAW_MAX = 55, 30
 
 FONT_DIR = "assets/fonts"
 FONT_FILES = [f for f in glob.glob(f"{FONT_DIR}/*.ttf")]
@@ -42,13 +47,33 @@ def load_font(path, size):
 
 
 def rand_text():
+    """4 digits + (ДК | region code + serial letter). A letter group starting with ДК has exactly two letters."""
     digits = "".join(random.choice("0123456789") for _ in range(4))
-    if random.random() < 0.9:
-        reg = np.random.choice(REG_KEYS, p=REG_P)
-    else:
-        reg = random.choice(LETTERS) + random.choice(LETTERS)
+    if random.random() < P_DIPLOMATIC:
+        return digits, DIPLOMATIC
+    while True:
+        reg = np.random.choice(REG_KEYS, p=REG_P) if random.random() < 0.9 else random.choice(LETTERS) + random.choice(LETTERS)
+        if reg != DIPLOMATIC:
+            break
     third = random.choice(SERIAL_LETTERS) if random.random() < 0.9 else random.choice(LETTERS)
     return digits, reg + third
+
+
+def plate_colors(letters):
+    """(background, ink, outline, emblem-allowed). Diplomatic plates: white characters on red."""
+    if letters == DIPLOMATIC:
+        bg = (random.randint(165, 225), random.randint(10, 50), random.randint(20, 60))
+        ink = (random.randint(225, 255),) * 3
+        return bg, ink, ink, False
+    if random.random() < P_INVERTED:
+        # light characters on a dark plate (blue / black / green special series). Without these the
+        # model learned the shortcut "light-on-dark => ДК" (v2 read a blue 1543 УБҮ plate as 1098 ДК).
+        bg = random.choice([(random.randint(10, 50), random.randint(50, 100), random.randint(150, 215)),
+                            (random.randint(15, 45),) * 3, (random.randint(10, 40), random.randint(90, 140), random.randint(40, 80))])
+        ink = (random.randint(225, 255),) * 3
+        return bg, ink, ink, random.random() < 0.5
+    bg = tuple(random.randint(225, 255) for _ in range(3))
+    return bg, (random.randint(0, 30),) * 3, (10, 10, 10), True
 
 
 def draw_soyombo(d, x, y, h, color=(200, 20, 30)):
@@ -65,12 +90,12 @@ def draw_soyombo(d, x, y, h, color=(200, 20, 30)):
 
 def render_single(digits, letters, font_path):
     S = 4; W, H = 520 * S // 2, 110 * S // 2  # 1040 x 220
-    bg = tuple(random.randint(225, 255) for _ in range(3))
+    bg, ink, outline, emblem = plate_colors(letters)
     im = Image.new("RGB", (W, H), bg); d = ImageDraw.Draw(im)
     bw = random.randint(4, 10)
-    d.rounded_rectangle([bw // 2, bw // 2, W - bw // 2, H - bw // 2], radius=12, outline=(10, 10, 10), width=bw)
+    d.rounded_rectangle([bw // 2, bw // 2, W - bw // 2, H - bw // 2], radius=12, outline=outline, width=bw)
     fs = int(H * random.uniform(0.62, 0.75)); font = load_font(font_path, fs)
-    style = random.random()
+    style = random.random() if emblem else random.uniform(0.55, 1.0)
     x = int(W * 0.05)
     if style < 0.55:  # 2001+ design: soyombo, digits, MNG oval, letters
         sw = draw_soyombo(d, x, int(H * 0.15), int(H * 0.7)); x += sw + int(W * 0.03)
@@ -79,12 +104,11 @@ def render_single(digits, letters, font_path):
         dtxt = digits[:2] + "-" + digits[2:]
     else:
         dtxt = digits
-    ink = (random.randint(0, 30),) * 3
     d.text((x, H // 2), dtxt, font=font, fill=ink, anchor="lm")
     x += d.textlength(dtxt, font=font) + int(W * random.uniform(0.03, 0.06))
     if style < 0.55 and random.random() < 0.8:
         ow, oh = int(W * 0.055), int(H * 0.28)
-        d.ellipse([x, H // 2 - oh // 2, x + ow, H // 2 + oh // 2], outline=(0, 0, 0), width=3)
+        d.ellipse([x, H // 2 - oh // 2, x + ow, H // 2 + oh // 2], outline=outline, width=3)
         sf = load_font(font_path, int(oh * 0.55)); d.text((x + ow / 2, H / 2), "MNG", font=sf, fill=ink, anchor="mm")
         x += ow + int(W * 0.03)
     d.text((x, H // 2), letters, font=font, fill=ink, anchor="lm")
@@ -93,15 +117,14 @@ def render_single(digits, letters, font_path):
 
 def render_two_line(digits, letters, font_path):
     W = random.randint(300, 360); H = random.randint(220, 280)
-    bg = tuple(random.randint(225, 255) for _ in range(3))
+    bg, ink, outline, emblem = plate_colors(letters)
     im = Image.new("RGB", (W, H), bg); d = ImageDraw.Draw(im)
     bw = random.randint(3, 8)
-    d.rounded_rectangle([bw // 2, bw // 2, W - bw // 2, H - bw // 2], radius=10, outline=(10, 10, 10), width=bw)
+    d.rounded_rectangle([bw // 2, bw // 2, W - bw // 2, H - bw // 2], radius=10, outline=outline, width=bw)
     fs = int(H * random.uniform(0.33, 0.4)); font = load_font(font_path, fs)
-    ink = (random.randint(0, 30),) * 3
     y1, y2 = int(H * 0.28), int(H * 0.73)
     x = int(W * 0.07)
-    if random.random() < 0.7:
+    if emblem and random.random() < 0.7:
         sw = draw_soyombo(d, x, int(H * 0.08), int(H * 0.4)); x += sw + int(W * 0.04)
     d.text((x, y1), digits, font=font, fill=ink, anchor="lm")
     lx = (W - d.textlength(letters, font=font)) / 2 + random.randint(-15, 15)
@@ -112,16 +135,22 @@ def render_two_line(digits, letters, font_path):
 
 def augment(img):
     a = np.array(img)[:, :, ::-1].copy()  # BGR
-    h, w = a.shape[:2]
-    # random margin / crop jitter (detector box imprecision)
-    pad = [int(random.uniform(-0.04, 0.12) * s) for s in (h, h, w, w)]
     border = [int(x) for x in np.random.randint(60, 200, 3)]
+    # camera looking down (pitch) and/or from the side (yaw): foreshortening + keystone
+    if random.random() < P_TILT:
+        a = warp_tilt(a, random.uniform(0, PITCH_MAX), random.uniform(-YAW_MAX, YAW_MAX), random.uniform(1.0, 3.0),
+                      border=cv2.BORDER_CONSTANT)
+        a[(a == 0).all(2)] = border
+    h, w = a.shape[:2]
+    # random margin / crop jitter (detector box imprecision, enlarged crop): top, bottom, left, right
+    pad = [int(random.uniform(-0.02, 0.25) * h), int(random.uniform(-0.02, 0.25) * h),
+           int(random.uniform(-0.02, 0.15) * w), int(random.uniform(-0.02, 0.15) * w)]
     a = cv2.copyMakeBorder(a, max(0, pad[0]), max(0, pad[1]), max(0, pad[2]), max(0, pad[3]), cv2.BORDER_CONSTANT, value=border)
     h, w = a.shape[:2]
     cy0, cy1 = max(0, -pad[0]), h - max(0, -pad[1]); cx0, cx1 = max(0, -pad[2]), w - max(0, -pad[3])
     a = a[cy0:cy1, cx0:cx1]; h, w = a.shape[:2]
     # perspective + rotation
-    if random.random() < 0.8:
+    if random.random() < 0.4:
         dx, dy = 0.08 * w, 0.12 * h
         src = np.float32([[0, 0], [w, 0], [w, h], [0, h]])
         dst = src + np.float32([[random.uniform(-dx, dx), random.uniform(-dy, dy)] for _ in range(4)])

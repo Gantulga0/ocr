@@ -1,4 +1,5 @@
-"""Train the CRNN+CTC recognizer on synthetic + real Mongolian plate line crops.
+"""[v1 / legacy - the current recogniser trainer is scripts/train_rec_v2.py (--v3 1)]
+Train the CRNN+CTC recognizer on synthetic + real Mongolian plate line crops.
 Validation = real GitHub crops (val split): line accuracy, CER, and full-plate accuracy
 (two-line plates are scored after joining their top+bottom lines)."""
 import os, sys, random, argparse, json, time, math
@@ -7,7 +8,7 @@ from torch.utils.data import Dataset, DataLoader
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from mn_alpr.charset import encode, CHARS, NUM_CLASSES
 from mn_alpr.crnn import CRNN, preprocess, IMG_H, IMG_W
-import editdistance
+from mn_alpr.metrics import levenshtein
 
 
 def read_labels(path, root):
@@ -61,7 +62,7 @@ def evaluate(model, items, device, meta=None):
     for x, _, _, texts in dl:
         ts, cs = model.recognize(x.to(device))
         for (p, gt), pr, c in zip(items[len(pred):len(pred) + len(texts)], ts, cs):
-            pred[p] = (pr, c); n_ok += pr == gt; cer_n += editdistance.eval(pr, gt); cer_d += len(gt)
+            pred[p] = (pr, c); n_ok += pr == gt; cer_n += levenshtein(pr, gt); cer_d += len(gt)
     res = {"line_acc": n_ok / len(items), "cer": cer_n / max(1, cer_d)}
     if meta is not None:  # full-plate accuracy
         root = os.path.dirname(os.path.dirname(items[0][0]))

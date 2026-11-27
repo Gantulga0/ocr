@@ -1,0 +1,8 @@
+# Training, evaluation, figures and report generation (optional).
+-r requirements.txt
+pandas>=2.0
+matplotlib>=3.7
+tqdm>=4.60
+# Optional extras (install separately only if needed):
+#   pip install roboflow            # scripts/download_roboflow.py
+#   pip install onnx onnxruntime    # scripts/export_onnx.py (onnx has no wheels for Python 3.13)
