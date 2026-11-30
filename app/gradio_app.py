@@ -161,6 +161,7 @@ with gr.Blocks(title="Монгол улсын дугаар таних — зог
         gal = gr.Gallery(label="Уншигчид орж буй тайралт (grayscale, томруулсан зах)", columns=4, height=180)
         lat = gr.Textbox(label="Хугацаа")
         gr.Button("Таних", variant="primary").click(run_image, inp, [out, tbl, gal, lat])
+        inp.change(run_image, inp, [out, tbl, gal, lat])   # recognise right after upload / example click
         gr.Examples([[S("sample_single_line.jpg")], [S("sample_two_line.jpg")], [S("parking", "exit_2_two_cars.jpg")]], inp)
     with gr.Tab("Бичлэг"):
         with gr.Row():

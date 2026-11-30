@@ -1,6 +1,12 @@
 """End-to-end Mongolian ALPR pipeline (v2):
   YOLO11n plate detection -> enlarged crop -> layout split (single / two-line, ink-profile split row)
   -> grayscale CRNN+CTC recognition with grammar-constrained decoding (4 digits + ДК | 3 letters)
+  -> fallbacks when the reading is not a confident valid plate:
+       * box extension: local multi-scale re-detection, collinear boxes are merged (long blue plates
+         are often detected only up to the middle of the letter group),
+       * deskew (in-plane roll),
+       * (still images) alternative views of the frame: zoomed out (plate filling the whole photo)
+         and rotated by 180 degrees (upside-down photo)
   -> (video) IoU tracking + confidence-weighted per-character voting.
 """
 import time, os, math
@@ -66,8 +72,9 @@ def estimate_roll(crop, max_angle=60):
 
 
 class Recognizer:
-    def __init__(self, weights, device=None, fp16=True, gray=None, decoder="constrained", split_mode="prior"):
+    def __init__(self, weights, device=None, fp16=True, gray=None, decoder="constrained", split_mode="prior", extra_digits=1):
         device = device or auto_device()
+        self.extra_digits = extra_digits      # surplus digits tolerated by the decoder (emblem read as a digit)
         self.split_mode = split_mode          # "prior" (v3: box prior + ink profile), "profile" (v2), "fixed" (v1: 55% / 55%)
         self.device = device
         self.model, self.cfg = load_crnn(weights, device)
@@ -90,7 +97,7 @@ class Recognizer:
             if self.decoder == "greedy":
                 t = PR.normalize(D.greedy(p)); comp = PR.is_complete(t, kind)
             else:
-                t, comp, _ = D.constrained_beam(p, kind)
+                t, comp, _ = D.constrained_beam(p, kind, extra_digits=self.extra_digits)
             cc = D.char_confidences(p, t)
             out.append((t, float(np.mean(cc)) if cc else 0.0, comp))
         return out
@@ -158,6 +165,12 @@ def iou(a, b):
     return inter / ((a[2] - a[0]) * (a[3] - a[1]) + (b[2] - b[0]) * (b[3] - b[1]) - inter + 1e-6)
 
 
+def _inside(a, b):
+    """Fraction of box a's area that lies inside box b."""
+    ix = max(0, min(a[2], b[2]) - max(a[0], b[0])); iy = max(0, min(a[3], b[3]) - max(a[1], b[1]))
+    return ix * iy / max(1e-6, (a[2] - a[0]) * (a[3] - a[1]))
+
+
 def crop_plate(frame, box, pad_x=PAD_X, pad_y=PAD_Y, return_y=False):
     H, W = frame.shape[:2]; x1, y1, x2, y2 = box
     mw, mh = pad_x * (x2 - x1), pad_y * (y2 - y1)
@@ -168,7 +181,7 @@ def crop_plate(frame, box, pad_x=PAD_X, pad_y=PAD_Y, return_y=False):
 class ALPR:
     def __init__(self, det_weights="models/plate_det_yolo11n.pt", rec_weights="models/plate_rec_crnn.pt", device=None,
                  imgsz=640, conf=0.4, pad_x=PAD_X, pad_y=PAD_Y, gray=None, decoder="constrained", split_mode="prior",
-                 deskew=True, deskew_min=7.0):
+                 deskew=True, deskew_min=7.0, extend=True, flip180=True, zoom_out=(0.25, 0.75)):
         from ultralytics import YOLO
         device = device or auto_device()
         if not os.path.isabs(det_weights): det_weights = os.path.join(ROOT, det_weights)
@@ -176,6 +189,7 @@ class ALPR:
         self.det = YOLO(det_weights); self.rec = Recognizer(rec_weights, device, gray=gray, decoder=decoder, split_mode=split_mode)
         self.imgsz, self.conf, self.device, self.pad_x, self.pad_y = imgsz, conf, device, pad_x, pad_y
         self.deskew, self.deskew_min = deskew, deskew_min
+        self.extend, self.flip180, self.zoom_out = extend, flip180, tuple(zoom_out or ())
         self.half = device == "cuda"   # FP16 only on GPU; CPU laptops run in FP32
         self.tracks, self.finished, self.next_id = [], [], 1
         self.det.predict(np.zeros((imgsz, imgsz, 3), np.uint8), imgsz=imgsz, device=device, half=self.half, verbose=False)  # warm-up
@@ -202,14 +216,54 @@ class ALPR:
         k = int(np.argmax(cf - 1e-3 * np.hypot((bx[:, 0] + bx[:, 2]) / 2 - cx, (bx[:, 1] + bx[:, 3]) / 2 - cy)))
         return rot, [float(v) for v in bx[k]]
 
-    def read_box(self, frame, box):
-        """Reads one detected plate. If the upright reading is not a confident valid plate and the crop
-        looks rotated, the plate is deskewed (rotate + re-detect) and the better of the two readings
-        (valid first, then confidence) is kept - so deskewing can never hurt an upright plate."""
+    def _extend_box(self, frame, box, scales=(320, 416), squeeze=(1.0, 0.8)):
+        """The detector sometimes returns only part of a long single-line plate (e.g. the new blue
+        520x110 plates: the box stops inside the letter group). The neighbourhood of the box is
+        re-detected at several scales and horizontal squeezes, and every box lying on the same row
+        (similar height, >=70% vertical overlap, touching / overlapping horizontally) is merged into it."""
+        H, W = frame.shape[:2]; x1, y1, x2, y2 = box; bw, bh = x2 - x1, y2 - y1
+        X1, Y1 = int(max(0, x1 - 0.8 * bw)), int(max(0, y1 - 0.6 * bh))
+        X2, Y2 = int(min(W, x2 + 0.8 * bw)), int(min(H, y2 + 0.6 * bh))
+        reg = frame[Y1:Y2, X1:X2]
+        if reg.size == 0: return list(box)
+        cands = []
+        for f in squeeze:
+            im = reg if f == 1.0 else cv2.resize(reg, (max(8, int(reg.shape[1] * f)), reg.shape[0]))
+            for s in scales:
+                r = self.det.predict(im, imgsz=s, conf=0.1, device=self.device, half=self.half, verbose=False)[0]
+                cands += [[b[0] / f + X1, b[1] + Y1, b[2] / f + X1, b[3] + Y1] for b in r.boxes.xyxy.cpu().numpy()]
+        u = list(box)
+        for b in sorted(cands, key=lambda b: abs((b[0] + b[2]) / 2 - (x1 + x2) / 2)):
+            hb = b[3] - b[1]
+            vo = max(0.0, min(b[3], y2) - max(b[1], y1)) / max(1e-6, min(hb, bh))
+            ho = min(b[2], u[2]) - max(b[0], u[0])
+            if vo >= 0.7 and 0.75 < hb / bh < 1.33 and ho > -0.1 * bh:
+                u = [min(u[0], b[0]), min(u[1], b[1]), max(u[2], b[2]), max(u[3], b[3])]
+        return [float(v) for v in u]
+
+    def _read(self, frame, box):
         crop, py = crop_plate(frame, box, self.pad_x, self.pad_y, return_y=True)
         if crop.size == 0: return None
         ar = (box[2] - box[0]) / max(1e-6, box[3] - box[1])
-        text, rc, layout = self.rec.read_plate(crop, plate_y=py, plate_ar=ar); angle = 0.0
+        return (crop,) + tuple(self.rec.read_plate(crop, plate_y=py, plate_ar=ar))
+
+    def read_box(self, frame, box):
+        """Reads one detected plate -> (crop, text, conf, layout, roll, box). If the upright reading is
+        not a confident valid plate, (1) the box is extended over collinear detections (truncated long
+        plates) and (2) if the crop looks rotated, the plate is deskewed (rotate + re-detect). The
+        better reading (valid first, then confidence) is kept, so the fallbacks never hurt a plate that
+        was read correctly. A valid reading of a box that grew by >=15% replaces the original one even
+        with a slightly lower confidence: the reading of a truncated plate is a hallucination."""
+        r = self._read(frame, box)
+        if r is None: return None
+        crop, text, rc, layout = r; angle = 0.0
+        if self.extend and not (PR.is_valid(text) and rc >= 0.9):
+            nb = self._extend_box(frame, box)
+            grow = (nb[2] - nb[0]) / max(1e-6, box[2] - box[0])
+            if grow >= 1.05:
+                r2 = self._read(frame, nb)
+                if r2 is not None and ((PR.is_valid(r2[1]), r2[2]) > (PR.is_valid(text), rc) or (PR.is_valid(r2[1]) and grow >= 1.15)):
+                    (crop, text, rc, layout), box = r2, nb
         if self.deskew and not (PR.is_valid(text) and rc >= 0.9):
             a, _ = estimate_roll(crop)
             if abs(a) >= self.deskew_min:
@@ -220,19 +274,65 @@ class ALPR:
                         t2, r2, l2 = self.rec.read_plate(c2, plate_y=py2, plate_ar=(rb[2] - rb[0]) / max(1e-6, rb[3] - rb[1]))
                         if (PR.is_valid(t2), r2) > (PR.is_valid(text), rc):
                             crop, text, rc, layout, angle = c2, t2, r2, l2, a
-        return crop, text, rc, layout, angle
+        return crop, text, rc, layout, angle, box
 
-    def process_frame(self, frame, track=False):
-        """Returns list of dicts: box, det_conf, text, rec_conf, layout, valid, region, (track info)."""
-        t0 = time.perf_counter(); dets = self.detect(frame); t1 = time.perf_counter()
-        results = []
+    def _read_all(self, frame, dets, flipped=False):
+        out = []
         for box, dc in dets:
             rb = self.read_box(frame, box)
             if rb is None: continue
-            crop, text, rc, layout, angle = rb
-            results.append({"box": box, "det_conf": dc, "text": text, "rec_conf": rc, "layout": layout, "crop": crop, "roll": angle,
-                            "valid": PR.is_valid(text), "region": PR.region_of(text), "pretty": PR.pretty(text),
-                            "diplomatic": PR.is_diplomatic(text)})
+            crop, text, rc, layout, angle, box = rb
+            out.append({"box": box, "det_conf": dc, "text": text, "rec_conf": rc, "layout": layout, "crop": crop, "roll": angle,
+                        "view": "original", "flipped": flipped, "valid": PR.is_valid(text), "region": PR.region_of(text), "pretty": PR.pretty(text),
+                        "diplomatic": PR.is_diplomatic(text)})
+        return out
+
+    def _views(self, frame, flip180, zoom):
+        """Alternative views of a still image, tried in order: zoomed out (the frame is centred on a
+        neutral border of `f` x its long side, so a plate that fills the photo looks like a plate in a
+        street scene, which is what the detector was trained on), rotated by 180 degrees, and both.
+        Yields (name, image, box mapping back to the original frame, flipped)."""
+        H, W = frame.shape[:2]
+        clip = lambda b: [min(W, max(0.0, b[0])), min(H, max(0.0, b[1])), min(W, max(0.0, b[2])), min(H, max(0.0, b[3]))]
+        unrot = lambda b: [W - b[2], H - b[3], W - b[0], H - b[1]]
+
+        def zoomed(img, f):
+            q = int(f * max(H, W))
+            return q, cv2.copyMakeBorder(img, q, q, q, q, cv2.BORDER_CONSTANT, value=(114, 114, 114))
+        rot = cv2.rotate(frame, cv2.ROTATE_180) if flip180 else None
+        for f in zoom:
+            q, im = zoomed(frame, f)
+            yield f"zoom{f}", im, (lambda b, q=q: clip([v - q for v in b])), False
+        if flip180:
+            yield "rot180", rot, unrot, True
+            for f in zoom:
+                q, im = zoomed(rot, f)
+                yield f"rot180+zoom{f}", im, (lambda b, q=q: unrot(clip([v - q for v in b]))), True
+
+    def process_frame(self, frame, track=False, flip180=None, zoom_out=None):
+        """Returns list of dicts: box, det_conf, text, rec_conf, layout, valid, region, view, flipped, (track info).
+        Still images (default: on when track=False, off for video): if no plate was read as a confident
+        valid plate, alternative views are tried (`zoom_out`: plate filling the whole photo, `flip180`:
+        upside-down photo) until one gives a confident valid plate; boxes are mapped back to the
+        original frame and each plate keeps the better of its readings."""
+        t0 = time.perf_counter(); dets = self.detect(frame); t1 = time.perf_counter()
+        results = self._read_all(frame, dets)
+        flip180 = (self.flip180 and not track) if flip180 is None else flip180
+        zoom = (self.zoom_out if not track else ()) if zoom_out is None else tuple(zoom_out or ())
+        ok = lambda rs: any(r["valid"] and r["rec_conf"] >= 0.9 for r in rs)
+        if not ok(results):
+            for name, im, back, flipped in self._views(frame, flip180, zoom):
+                for r in self._read_all(im, self.detect(im), flipped=flipped):
+                    r["box"] = back(r["box"]); r["view"] = name
+                    if r["box"][2] - r["box"][0] < 2 or r["box"][3] - r["box"][1] < 2: continue
+                    same = [o for o in results if iou(o["box"], r["box"]) > 0.3]
+                    # a valid reading of the original frame is replaced only by a clearly more confident one;
+                    # a plate found only in an alternative view needs a reasonable confidence
+                    if r["valid"] and (same or r["rec_conf"] >= 0.5) and all(not o["valid"] or r["rec_conf"] > o["rec_conf"] + 0.1 for o in same):
+                        results = [o for o in results if all(o is not x for x in same)] + [r]
+                if ok(results): break
+            # drop small boxes lying inside a more confident plate (QR code / MGL oval read as a plate)
+            results = [o for o in results if not any(p is not o and p["valid"] and p["rec_conf"] > o["rec_conf"] and _inside(o["box"], p["box"]) > 0.7 for p in results)]
         t2 = time.perf_counter()
         if track: self._update_tracks(results)
         tm = {"t_det_ms": (t1 - t0) * 1e3, "t_rec_ms": (t2 - t1) * 1e3, "t_total_ms": (time.perf_counter() - t0) * 1e3}

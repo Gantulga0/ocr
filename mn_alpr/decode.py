@@ -4,6 +4,10 @@
 * constrained beam : CTC prefix beam search whose prefixes must follow the plate grammar
                      (4 digits + ДК | 3 letters), so digit/letter confusions such as 0/О,
                      3/З, 8/В and impossible lengths can never be emitted.
+* extra_digits     : the digit group may hold up to 4 + extra_digits digits during the search; the
+                     surplus digits (typically the Soyombo emblem or a bolt read as a digit on the
+                     left of the new blue plates: "42050" for 2050) are then removed, lowest
+                     confidence first, so the remaining 4 digits are the real ones.
 Confidence of a decoded string = mean over its characters of the best posterior along the
 CTC Viterbi (forced) alignment of that string.
 """
@@ -32,7 +36,30 @@ def _lse(a, b):
     m = max(a, b); return m + math.log(math.exp(a - m) + math.exp(b - m))
 
 
-def constrained_beam(prob, kind="full", beam=8, topk=6):
+def _n_lead_digits(s):
+    return len(s) - len(s.lstrip(DIGITS))
+
+
+def _allowed(pfx, kind, extra):
+    """Symbol classes ('digit' / 'letter') that may follow `pfx`, allowing `extra` surplus digits."""
+    nd = _n_lead_digits(pfx)
+    core = pfx[:4] + pfx[nd:] if (kind != "letters" and nd > 4) else pfx
+    s = {PR.allowed_next(core, kind)} - {None}
+    if extra and kind != "letters" and nd == len(pfx) and 4 <= nd < 4 + extra:
+        s.add("digit")
+    return s
+
+
+def drop_extra_digits(prob, text):
+    """Removes surplus leading digits (more than 4), lowest CTC confidence first."""
+    nd = _n_lead_digits(text)
+    if nd <= 4: return text
+    cc = char_confidences(prob, text)[:nd]
+    drop = set(sorted(range(nd), key=lambda i: cc[i])[:nd - 4])
+    return "".join(ch for i, ch in enumerate(text[:nd]) if i not in drop) + text[nd:]
+
+
+def constrained_beam(prob, kind="full", beam=8, topk=6, extra_digits=0):
     """CTC prefix beam search restricted to the plate grammar. Returns (text, complete, logp)."""
     T = prob.shape[0]
     logp = np.log(np.clip(prob, 1e-12, 1.0))
@@ -48,16 +75,15 @@ def constrained_beam(prob, kind="full", beam=8, topk=6):
             add(pfx, tot + lp[BLANK], -math.inf)                      # blank
             if pfx:                                                    # repeat last char
                 add(pfx, -math.inf, pnb + lp[CHAR2IDX[pfx[-1]]])
-            kind_next = PR.allowed_next(pfx, kind)
-            if kind_next is None:
+            kinds = _allowed(pfx, kind, extra_digits)
+            if not kinds:
                 continue
-            pool = DIGIT_IDX if kind_next == "digit" else LETTER_IDX
-            # always consider the best allowed symbol, plus any allowed top-k symbol
-            best_allowed = int(pool[np.argmax(lp[pool])])
-            for c in cand | {best_allowed}:
+            # always consider the best allowed symbol of each class, plus any allowed top-k symbol
+            best_allowed = {int(pool[np.argmax(lp[pool])]) for k_, pool in (("digit", DIGIT_IDX), ("letter", LETTER_IDX)) if k_ in kinds}
+            for c in cand | best_allowed:
                 if c == BLANK or c not in IDX2CHAR: continue
                 ch = IDX2CHAR[c]
-                if (kind_next == "digit") != ch.isdigit(): continue
+                if ("digit" if ch.isdigit() else "letter") not in kinds: continue
                 new = pfx + ch
                 if pfx and ch == pfx[-1]:
                     add(new, -math.inf, pb + lp[c])                   # needs a blank in between
@@ -66,9 +92,11 @@ def constrained_beam(prob, kind="full", beam=8, topk=6):
         beams = dict(sorted(nb.items(), key=lambda kv: -_lse(*kv[1]))[:beam])
     scored = sorted(((_lse(*v), k) for k, v in beams.items()), reverse=True)
     for s, k in scored:
+        k = drop_extra_digits(prob, k) if extra_digits and kind != "letters" else k
         if PR.is_complete(k, kind):
             return k, True, s
-    return scored[0][1], False, scored[0][0]
+    k = scored[0][1]
+    return (drop_extra_digits(prob, k) if extra_digits and kind != "letters" else k), False, scored[0][0]
 
 
 def char_confidences(prob, text):
